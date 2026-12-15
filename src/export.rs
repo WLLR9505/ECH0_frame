@@ -26,7 +26,7 @@ pub fn encode(line: Timeline, fx: Fx, out: Output, status: &Status) -> Res<()> {
         .suffix(".mp4")
         .tempfile_in(out.path.parent().ok_or("Destino inválido")?)
         .map_err(fail)?;
-    let a = &line.clips[0];
+    let a = line.primary();
     let [w, h] = line.size;
     let mut cmd = tool("ffmpeg.exe");
     cmd.args([
@@ -47,7 +47,12 @@ pub fn encode(line: Timeline, fx: Fx, out: Output, status: &Status) -> Res<()> {
     if out.audio {
         cmd.args([
             "-itsoffset",
-            &(fx.delay[0] as f64 / a.fps).to_string(),
+            &(if line.paired() {
+                fx.delay[0] as f64
+            } else {
+                0.0
+            } / a.fps)
+                .to_string(),
             "-protocol_whitelist",
             "file",
             "-i",
@@ -122,7 +127,7 @@ fn roundtrip() {
     let a = generate("a.mp4", "testsrc2=size=320x180:rate=30:duration=2");
     let b = generate("b.mkv", "testsrc2=size=144x192:rate=24:duration=1");
     let line = Timeline {
-        clips: [a.clone(), b],
+        clips: [a.clone(), b].map(Some),
         size: [320, 180],
     };
     let mut pair = Pair::default();
@@ -158,11 +163,28 @@ fn roundtrip() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
     s.cancel.store(false, Relaxed);
     encode(line.clone(), f, out.clone(), &s).unwrap();
+    let solo = Timeline::change(Some(&line), Some(0), None).unwrap();
+    assert_eq!(solo.size, [144, 192]);
+    let raw = pair.render(&solo, 0.5, &f).unwrap();
+    assert_eq!(raw, pair.render(&solo, 0.5, &Fx::default()).unwrap());
+    let solo_path = dir.path().join("solo.mp4");
+    encode(
+        solo,
+        f,
+        Output {
+            path: solo_path.clone(),
+            ..out.clone()
+        },
+        &s,
+    )
+    .unwrap();
+    let b = probe(solo_path).unwrap();
+    assert_eq!((b.w, b.h), (144, 192));
     assert!(encode(line, f, out.clone(), &s).is_err());
     let c = probe(out.path).unwrap();
     assert_eq!((c.w, c.h, c.duration), (320, 180, 2.));
     let same = Timeline {
-        clips: [a.clone(), a],
+        clips: [a.clone(), a].map(Some),
         size: [320, 180],
     };
     let classic = Fx {
@@ -206,7 +228,7 @@ fn audio_and_formats() {
         );
     }
     let line = Timeline {
-        clips: [probe(mov).unwrap(), probe(web).unwrap()],
+        clips: [probe(mov).unwrap(), probe(web).unwrap()].map(Some),
         size: [127, 95],
     };
     let output = Output {
