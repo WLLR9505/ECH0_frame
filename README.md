@@ -1,4 +1,4 @@
-# ECH0_FRAME 0.3.0
+# ECH0_FRAME 1.0.0
 
 Aplicativo portátil para comparar dois instantes de um vídeo ou duas fontes locais no Windows 10/11 x64. Funciona offline. Extraia o ZIP por inteiro e abra **ech0_frame.exe**. Mantenha ffmpeg.exe e ffprobe.exe na mesma pasta.
 
@@ -20,7 +20,7 @@ O filtro inicial é PH0SPH0R. Role para cima para voltar um efeito ou para baixo
 
 ## Compilação e distribuição
 
-No Windows x64 com Rust estável MSVC (edição 2024, testado com Rust 1.100.1), Visual Studio Build Tools C++ e PowerShell 7, execute na raiz:
+No Windows x64 com Rust estável MSVC (edição 2024, testado com Rust 1.100.1), Visual Studio Build Tools C++ com Windows SDK e PowerShell 7, execute na raiz:
 
 ```powershell
 cargo build --release --locked
@@ -28,9 +28,9 @@ pwsh -File ./package.ps1
 ./dist/ech0_frame.exe
 ```
 
-O script monta dist/ e ECH0_FRAME-0.3.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. Apenas a preparação da build requer downloads.
+O script monta dist/ e ECH0_FRAME-1.0.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. O arquivo .zip.sha256 permite conferir a integridade do pacote. Apenas a preparação da build requer downloads.
 
-FFmpeg e FFprobe são processos externos da distribuição Gyan GPLv3. LICENSE-FFmpeg e README.txt acompanham a build com configuração e referência ao código-fonte. THIRD-PARTY.txt lista licenças Rust e avisos disponíveis, incluindo fontes. Pacote de teste local. Antes de redistribuição pública, conferir os avisos e disponibilizar o código-fonte correspondente completo dos binários GPL e componentes incluídos.
+FFmpeg e FFprobe são processos externos da distribuição Gyan GPLv3. LICENSE-FFmpeg e README.txt acompanham a build com configuração e referência ao código-fonte. THIRD-PARTY.txt lista licenças Rust e avisos disponíveis, incluindo fontes. Antes de redistribuição pública, conferir os avisos e disponibilizar o código-fonte correspondente completo dos binários GPL e componentes incluídos.
 
 ## Implementação e limites
 
@@ -38,6 +38,10 @@ FFmpeg e FFprobe são processos externos da distribuição Gyan GPLv3. LICENSE-F
 - FFmpeg reamostra os timestamps na grade de FPS médio de A (fallback 30). A define duração e canvas quando presente. B assume essa função quando está sozinha. B é centralizada com barras. Mudar o FPS de saída repete ou omite amostras dessa grade. Fontes VFR extremas, anamórficas e HDR não foram validadas. Arquivos precisam de duração identificável. A leitura inicial dos metadados é síncrona.
 - RGB de 8 bits codificado, sem linearização nem gestão HDR. EXTRACTION mistura A e B invertida em partes iguais por padrão. DIFFERENCE usa diferença absoluta por canal. Mudanças de luz, ruído e tremores também aparecem. Saída MP4 libx264 por software, yuv420p com padding par e áudio AAC opcional.
 - Medição de referência da versão 0.1.0 no Windows, working set em MiB. Janela vazia 144, acima da meta de 100 MB. Em reprodução de testsrc2 H.264 1080p30 de 4 s duplicado, aproximadamente 30 atualizações/s e 288 MiB somando app e dois FFmpeg (302 MB decimais). GPU dedicada 29/32 MiB em repouso/reprodução e compartilhada cerca de 67 MiB. Amostra curta em uma máquina, sem garantia para vídeos reais. Executável 4,7 MiB e pasta portátil cerca de 217 MiB.
+
+## Identidade visual
+
+O ícone do aplicativo é um E inclinado com três rastros verdes à esquerda. O arquivo assets/icon.ico contém dez tamanhos de 16 a 256 px. A barra de título usa assets/icon.png. Para gerar novamente os dois arquivos, execute `pwsh -File tools/icon.ps1`.
 
 ## Testes
 

@@ -1,6 +1,8 @@
 [package]
 name = "ech0_frame"
-version = "0.3.0"
+version = "1.0.0"
+description = "Offline temporal video compositor for Windows"
+repository = "https://github.com/WLLR9505/ECH0_frame"
 edition = "2024"
 
 [dependencies]

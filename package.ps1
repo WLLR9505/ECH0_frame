@@ -25,4 +25,9 @@ if ($LASTEXITCODE) { throw "Cargo metadata failed" }
     }
 } | Set-Content dist/THIRD-PARTY.txt -Encoding utf8
 $files = 'ech0_frame.exe','ffmpeg.exe','ffprobe.exe','README.txt','README.md','LICENSE-FFmpeg','THIRD-PARTY.txt'
-Compress-Archive -Path ($files | ForEach-Object { "dist/$_" }) -DestinationPath ECH0_FRAME-0.3.0-win64.zip -Force
+$version = ($meta.packages | Where-Object name -eq 'ech0_frame').version
+if (!$version) { throw 'Missing application version' }
+$zip = "ECH0_FRAME-$version-win64.zip"
+Compress-Archive -Path ($files | ForEach-Object { "dist/$_" }) -DestinationPath $zip -Force
+$hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+"$hash  $zip" | Set-Content "$zip.sha256" -Encoding ascii
