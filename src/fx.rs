@@ -3,7 +3,7 @@ pub const MODES: [&str; 6] = [
     "DIFFERENCE",
     "CHROMATIC",
     "THERMAL",
-    "PHOSPHOR",
+    "PH0SPH0R",
     "ANAGLYPH",
 ];
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -25,7 +25,7 @@ pub struct Fx {
 impl Default for Fx {
     fn default() -> Self {
         Self {
-            mode: 0,
+            mode: 4,
             delay: [0, 3],
             opacity: 0.5,
             gain: 1.,
@@ -91,7 +91,10 @@ impl Fx {
 }
 #[test]
 fn classic() {
-    let mut f = Fx::default();
+    let mut f = Fx {
+        mode: 0,
+        ..Default::default()
+    };
     let a = [12, 45, 198];
     assert_eq!(f.mix(&a, &a, [1, 1]), [128; 3]);
     f.mode = 1;

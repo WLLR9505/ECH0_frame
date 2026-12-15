@@ -1,8 +1,7 @@
 use super::*;
-const W: Color32 = Color32::WHITE;
-const K: Color32 = Color32::BLACK;
-fn gray(v: u8) -> Color32 {
-    Color32::from_gray(v)
+fn palette(p: &Painter) -> impl Fn(u8) -> Color32 + use<> {
+    let dark = p.ctx().style().visuals.dark_mode;
+    move |v| theme::tone(dark, v)
 }
 fn box_at(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w, h))
@@ -14,6 +13,7 @@ fn label(p: &Painter, at: Pos2, align: Align2, s: impl ToString, size: f32, c: C
     p.text(at, align, s, FontId::monospace(size), c);
 }
 fn stripes(p: &Painter, r: Rect) {
+    let gray = palette(p);
     let p = p.with_clip_rect(r);
     let mut x = r.left() - r.height();
     while x < r.right() {
@@ -22,7 +22,7 @@ fn stripes(p: &Painter, r: Rect) {
             pos2(x, r.bottom()),
             pos2(x + r.height(), r.top()),
             3.,
-            W,
+            gray(255),
         );
         x += 8.;
     }
@@ -37,13 +37,46 @@ fn hit(ui: &Ui, r: Rect, key: impl std::hash::Hash) -> Response {
     ui.interact(r, ui.id().with(key), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
 }
-fn title(ui: &Ui, r: Rect) {
+fn title(ui: &Ui, r: Rect, mode: &mut theme::Mode) {
+    let gray = palette(ui.painter());
+    let switch = box_at(r.right() - 192., r.top(), 48., r.height());
+    let center = switch.center();
+    let response = hit(ui, switch, "theme").on_hover_text(match mode {
+        theme::Mode::Auto => "Automático · Dia 07h–18h / Noite 18h–07h",
+        theme::Mode::Day => "Dia · Clique para noite",
+        theme::Mode::Night => "Noite · Clique para automático",
+    });
+    let bg = gray(if response.hovered() { 52 } else { 0 });
+    let ink = gray(255);
+    let painter = ui.painter();
+    painter.rect_filled(switch, 0., bg);
+    match mode {
+        theme::Mode::Auto => {
+            painter.circle_stroke(center, 11., Stroke::new(1_f32, gray(136)));
+            label(painter, center, Align2::CENTER_CENTER, "A", 15., ink);
+        }
+        theme::Mode::Day => {
+            painter.circle_filled(center, 5., ink);
+            for i in 0..8 {
+                let v = Vec2::angled(i as f32 * std::f32::consts::FRAC_PI_4);
+                line(painter, center + v * 7., center + v * 10., 1.6, ink);
+            }
+        }
+        theme::Mode::Night => {
+            painter.circle_filled(center, 9., ink);
+            painter.circle_filled(center + vec2(4., -3.), 8., bg);
+        }
+    }
+    if response.clicked() {
+        *mode = mode.next();
+        ui.ctx().request_repaint();
+    }
     let ctx = ui.ctx();
     let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     let p = ui.painter();
     let y = r.center().y;
     let drag = ui.interact(
-        Rect::from_min_max(r.min, r.max - vec2(144., 0.)),
+        Rect::from_min_max(r.min, r.max - vec2(192., 0.)),
         ui.id().with("title"),
         Sense::click_and_drag(),
     );
@@ -58,7 +91,7 @@ fn title(ui: &Ui, r: Rect) {
                 p.rect_filled(
                     box_at(r.left() + i as f32 * 7., y - 10.5 + j as f32 * 7., 7., 7.),
                     0.,
-                    W,
+                    gray(255),
                 );
             }
         }
@@ -69,7 +102,7 @@ fn title(ui: &Ui, r: Rect) {
             Align2::LEFT_CENTER,
             "ECH0_FRAME",
             FontId::proportional(23.),
-            W,
+            gray(255),
         );
     }
     stripes(p, box_at(r.left() + 208., y - 6., 63., 12.));
@@ -99,15 +132,15 @@ fn title(ui: &Ui, r: Rect) {
             p.rect_filled(b, 0., gray(52));
         }
         match i {
-            0 => line(p, c - vec2(6., 0.), c + vec2(6., 0.), 1.6, W),
+            0 => line(p, c - vec2(6., 0.), c + vec2(6., 0.), 1.6, gray(255)),
             1 => {
                 for off in if max { &[2., -2.][..] } else { &[0.][..] } {
                     let sq = Rect::from_center_size(c + vec2(*off, -*off), Vec2::splat(12.));
                     p.rect_filled(sq, 0., gray(12));
-                    p.rect_stroke(sq, 0., Stroke::new(1.5_f32, W), StrokeKind::Inside);
+                    p.rect_stroke(sq, 0., Stroke::new(1.5_f32, gray(255)), StrokeKind::Inside);
                 }
             }
-            _ => cross(p, c, 6., true, W),
+            _ => cross(p, c, 6., true, gray(255)),
         }
         if res.clicked() {
             ctx.send_viewport_cmd(cmd)
@@ -150,6 +183,7 @@ fn resize(ui: &Ui) {
     }
 }
 fn frame(p: &Painter, r: Rect, margin: f32, clip: Option<&Clip>) {
+    let gray = palette(p);
     p.rect_stroke(r, 0., Stroke::new(1_f32, gray(60)), StrokeKind::Inside);
     for (c, x, y) in [
         (r.min, 1., 1.),
@@ -157,8 +191,8 @@ fn frame(p: &Painter, r: Rect, margin: f32, clip: Option<&Clip>) {
         (r.max, -1., -1.),
         (r.left_bottom(), 1., -1.),
     ] {
-        line(p, c, c + vec2(x * 20., 0.), 2., W);
-        line(p, c, c + vec2(0., y * 20.), 2., W);
+        line(p, c, c + vec2(x * 20., 0.), 2., gray(255));
+        line(p, c, c + vec2(0., y * 20.), 2., gray(255));
     }
     if margin > 52. && r.height() > 270. {
         for (i, x) in [r.left() + margin / 2., r.right() - margin / 2.]
@@ -208,6 +242,7 @@ fn drop_point(ctx: &Context) -> Option<Pos2> {
 }
 impl App {
     fn footer(&mut self, ui: &mut Ui, r: Rect) -> Option<usize> {
+        let gray = palette(ui.painter());
         let ctx = ui.ctx().clone();
         let w = r.width();
         let h = r.height();
@@ -264,8 +299,8 @@ impl App {
             } else {
                 res.hovered()
             };
-            let fg = if hot { K } else { W };
-            p.rect_filled(b, 0., if hot { W } else { gray(21) });
+            let fg = if hot { gray(0) } else { gray(255) };
+            p.rect_filled(b, 0., if hot { gray(255) } else { gray(21) });
             let border = Stroke::new(1_f32, if filled { gray(85) } else { gray(150) });
             if filled {
                 p.rect_stroke(b, 0., border, StrokeKind::Inside);
@@ -290,7 +325,11 @@ impl App {
                 Align2::CENTER_CENTER,
                 ["A", "B"][i],
                 16.,
-                if filled { if hot { W } else { K } } else { fg },
+                if filled {
+                    if hot { gray(255) } else { gray(0) }
+                } else {
+                    fg
+                },
             );
             let name = path
                 .and_then(|q| q.file_name())
@@ -338,7 +377,7 @@ impl App {
         let add = hit(ui, plus, "params").on_hover_text("Parâmetros");
         p.rect_filled(plus, 0., gray(if add.hovered() { 60 } else { 22 }));
         p.rect_stroke(plus, 0., Stroke::new(1_f32, gray(130)), StrokeKind::Inside);
-        cross(&p, plus.center(), 10., false, W);
+        cross(&p, plus.center(), 10., false, gray(255));
         if add.clicked() {
             self.params = !self.params;
             self.save = false;
@@ -353,7 +392,7 @@ impl App {
             }));
             ComboBox::from_id_salt("mode")
                 .width(effect.width())
-                .selected_text(MODES[self.fx.mode])
+                .selected_text("")
                 .show_ui(ui, |u| {
                     u.spacing_mut().interact_size.y = 28.;
                     for (i, m) in MODES.iter().enumerate() {
@@ -362,27 +401,28 @@ impl App {
                 })
                 .response
                 .on_hover_text(if paired {
-                    "Efeito"
+                    "Role para mudar o efeito"
                 } else {
                     "O efeito será aplicado com A e B carregados"
                 });
         });
+        filter_badge(&p, effect, self.fx.mode);
         let export = box_at(right - wing * 0.76, y, wing * 0.76, h);
         stripes(&p, box_at(right - wing, y, wing * 0.24 - 6., h));
         let go = hit(ui, export, "export");
-        p.rect_filled(export, 0., if go.hovered() { gray(202) } else { W });
+        p.rect_filled(export, 0., if go.hovered() { gray(202) } else { gray(255) });
         for dx in [0., 0.8] {
             p.text(
                 export.left_center() + vec2(12. + dx, 0.),
                 Align2::LEFT_CENTER,
                 "EXPORT",
                 FontId::proportional(if wing < 180. { 16. } else { 20. }),
-                K,
+                gray(0),
             );
         }
         let tip = export.right_center() + vec2(-14., -7.);
         for v in [vec2(-14., 14.), vec2(-12., 0.), vec2(0., 12.)] {
-            line(&p, tip, tip + v, 2.5, K);
+            line(&p, tip, tip + v, 2.5, gray(0));
         }
         if go.clicked() && self.task.is_none() {
             if self.line.is_some() {
@@ -395,6 +435,7 @@ impl App {
         target
     }
     fn rails(&mut self, ui: &mut Ui, r: Rect) {
+        let gray = palette(ui.painter());
         let p = ui.painter().clone();
         let dur = self.line.as_ref().map_or(0., |l| l.primary().duration);
         let a = r.left() + 46.;
@@ -407,7 +448,7 @@ impl App {
             } else {
                 self.line.as_ref().is_some_and(Timeline::paired)
             };
-            let col = if enabled { W } else { gray(118) };
+            let col = if enabled { gray(255) } else { gray(118) };
             let rail = box_at(a, y - 11., b - a, 22.);
             if enabled {
                 let res = ui
@@ -504,9 +545,10 @@ impl App {
         }
     }
     pub fn layout(&mut self, ui: &mut Ui) {
+        let gray = palette(ui.painter());
         let ctx = ui.ctx().clone();
         let all = ui.max_rect();
-        let pad = (all.width() * 0.021).clamp(10., 30.);
+        let pad = (all.width() * 0.008).clamp(7., 13.);
         let body = all.shrink2(vec2(pad, 0.));
         let h = if all.height() < 520. || all.width() < 760. {
             34.
@@ -518,7 +560,7 @@ impl App {
             resize(ui);
             all
         } else {
-            title(ui, box_at(pad, 5., body.width(), h));
+            title(ui, box_at(pad, 5., body.width(), h), &mut self.theme);
             let bottom = box_at(pad, all.height() - h - 16., body.width(), h);
             slot = self.footer(ui, bottom);
             let rails = box_at(pad, bottom.top() - h * 2.3 - 17., body.width(), h * 2.3);
@@ -531,7 +573,10 @@ impl App {
             }
         }
         let paint = ui.painter();
-        paint.rect_filled(rect, 0., gray(15));
+        paint.rect_filled(rect, 0., gray(8));
+        if !self.clean && self.line.is_none() {
+            poster(paint, rect, self.fx.mode);
+        }
         let mut margin = rect.width() * 0.15;
         if let Some(tex) = &self.texture {
             let size = tex.size_vec2();
@@ -541,9 +586,9 @@ impl App {
                 tex.id(),
                 Rect::from_center_size(rect.center(), size * k),
                 Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-                W,
+                Color32::WHITE,
             );
-        } else {
+        } else if self.clean || self.line.is_some() {
             label(
                 paint,
                 rect.center(),
@@ -589,6 +634,137 @@ impl App {
                 .clicked()
         {
             self.msg.clear();
+        }
+    }
+}
+
+fn serif(p: &Painter, size: f32) -> FontId {
+    if p.ctx()
+        .data(|d| d.get_temp::<bool>(Id::new("serif")).unwrap_or(false))
+    {
+        FontId::new(size, FontFamily::Name("editorial".into()))
+    } else {
+        FontId::proportional(size)
+    }
+}
+fn filter_badge(p: &Painter, r: Rect, index: usize) {
+    let gray = palette(p);
+    let p = p.with_clip_rect(r.shrink(1.));
+    let compact = r.width() < 150.;
+    let x = r.left() + if compact { 6. } else { 39. };
+    if !compact {
+        let block = box_at(r.left(), r.top(), 33., r.height());
+        p.rect_filled(block, 0., gray(255));
+        p.text(
+            block.center(),
+            Align2::CENTER_CENTER,
+            format!("{:02}", index + 1),
+            serif(&p, 21.),
+            gray(0),
+        );
+    }
+    let size = ((r.right() - x - 22.) / (MODES[index].len() as f32 * 0.69)).clamp(10., 19.);
+    let y = r.center().y + if compact { 0. } else { 5. };
+    if !compact {
+        label(
+            &p,
+            pos2(x, r.top() + 8.),
+            Align2::LEFT_CENTER,
+            "F X   /   0 6",
+            9.,
+            gray(170),
+        );
+        for i in 0..6 {
+            let v = r.right() - 53. + i as f32 * 5.;
+            p.rect_filled(
+                box_at(v, r.top() + 6., 3., 5.),
+                0.,
+                gray(if i == index { 255 } else { 75 }),
+            );
+        }
+    }
+    for dx in [0., 0.6] {
+        p.text(
+            pos2(x + dx, y),
+            Align2::LEFT_CENTER,
+            MODES[index],
+            FontId::proportional(size),
+            gray(255),
+        );
+    }
+}
+// Procedural print artwork is only drawn on the empty canvas.
+fn poster(p: &Painter, r: Rect, index: usize) {
+    let gray = palette(p);
+    let p = p.with_clip_rect(r.shrink(2.));
+    let c = r.center();
+    let unit = (r.width() / 1020.).min(r.height() / 430.);
+    let origin = c - vec2(0., 28. * unit);
+    for i in 0..36 {
+        let t = i as f32 / 35.;
+        let phase = t * 3.5 + index as f32 * 0.42;
+        let points = (0..=96)
+            .map(|j| {
+                let a = j as f32 * std::f32::consts::TAU / 96.;
+                let radius = 1. + 0.15 * (3. * a + phase).sin();
+                origin
+                    + vec2(
+                        (a.cos() * 246. * radius + 145. * (t - 0.5)) * unit,
+                        (a.sin() * 126. * radius + 26. * (phase + a).cos()) * unit,
+                    )
+            })
+            .collect::<Vec<_>>();
+        p.add(Shape::line(points, Stroke::new(1_f32, gray(47))));
+    }
+    let size = unit * 88.;
+    let name = MODES[index];
+    let font = FontId::proportional(size);
+    let at = origin - vec2(0., 8. * unit);
+    for d in [0., 1.5, 3.] {
+        p.text(
+            at + vec2(d * unit, 0.),
+            Align2::CENTER_CENTER,
+            name,
+            font.clone(),
+            gray(235),
+        );
+    }
+    let num = origin + vec2(0., -80. * unit);
+    p.text(
+        num,
+        Align2::CENTER_CENTER,
+        format!("( {:02} )", index + 1),
+        serif(&p, 34. * unit),
+        gray(230),
+    );
+    let prompt = c + vec2(0., 55. * unit);
+    p.rect_filled(
+        Rect::from_center_size(prompt, vec2(300., 30.)),
+        0.,
+        gray(255),
+    );
+    label(
+        &p,
+        prompt,
+        Align2::CENTER_CENTER,
+        "[ + ]   ARRASTE UM VÍDEO AQUI",
+        14.,
+        gray(0),
+    );
+    for i in 0..12 {
+        for j in 0..2 {
+            if (i + j) % 2 == 0 {
+                p.rect_filled(
+                    box_at(
+                        c.x + (i as f32 - 6.) * 7. * unit,
+                        c.y + (130. + j as f32 * 7.) * unit,
+                        7. * unit,
+                        7. * unit,
+                    ),
+                    0.,
+                    gray(176),
+                );
+            }
         }
     }
 }
