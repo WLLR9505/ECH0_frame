@@ -25,4 +25,4 @@ if ($LASTEXITCODE) { throw "Cargo metadata failed" }
     }
 } | Set-Content dist/THIRD-PARTY.txt -Encoding utf8
 $files = 'ech0_frame.exe','ffmpeg.exe','ffprobe.exe','README.txt','README.md','LICENSE-FFmpeg','THIRD-PARTY.txt'
-Compress-Archive -Path ($files | ForEach-Object { "dist/$_" }) -DestinationPath ECH0_FRAME-0.1.0-win64.zip -Force
+Compress-Archive -Path ($files | ForEach-Object { "dist/$_" }) -DestinationPath ECH0_FRAME-0.2.0-win64.zip -Force
