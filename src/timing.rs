@@ -14,7 +14,8 @@ for (i,r) in self.readers.iter_mut().enumerate(){
 let c=&line.clips[i];
 r.get(c,sample(t,fx.delay[i],fps,c.duration),fps,line.size)?;
 }
-Ok(fx.mix(&self.readers[0].rgb,&self.readers[1].rgb,line.size))
+let mut fx=*fx;for l in &mut fx.layers{l.x=(l.x as f64*line.size[0] as f64/line.clips[0].w as f64).round() as i32;l.y=(l.y as f64*line.size[1] as f64/line.clips[0].h as f64).round() as i32;} Ok(fx.mix(&self.readers[0].rgb,&self.readers[1].rgb,line.size))
 }
 }
 #[test]fn limits(){assert_eq!(sample(0.,3,30.,2.),0);assert_eq!(sample(1.,-3,30.,2.),33);assert_eq!(sample(5.,0,30.,2.),59);}
+

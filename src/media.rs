@@ -28,8 +28,8 @@ pub fn get(&mut self,c:&Clip,index:i64,fps:f64,[w,h]:[usize;2])->Res<()>{
 if self.proc.is_none()||index<self.index||index-self.index>24{
 self.proc=None;
 let start=(index-2).max(0);
-let filter=format!("fps={fps}:start_time=0:round=up,scale={w}:{h}:force_original_aspect_ratio=decrease:flags=bilinear,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,format=rgb24");
-let child=tool("ffmpeg.exe").args(["-v","error","-xerror","-protocol_whitelist","file","-threads","3","-ss",&(start as f64/fps).to_string(),"-i"]).arg(&c.path).args(["-map","0:V:0","-filter_threads","2","-vf",&filter,"-f","rawvideo","pipe:1"]).stdout(Stdio::piped()).spawn().map_err(|e|format!("FFmpeg: {e}"))?;
+let filter=format!("tpad=stop_mode=clone:stop_duration=2,fps={fps}:start_time=0:round=up,scale={w}:{h}:force_original_aspect_ratio=decrease:flags=bilinear,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,format=rgb24");
+let child=tool("ffmpeg.exe").args(["-v","error","-xerror","-protocol_whitelist","file","-threads","3","-noaccurate_seek","-ss",&(start as f64/fps).to_string(),"-i"]).arg(&c.path).args(["-map","0:V:0","-filter_threads","2","-vf",&filter,"-f","rawvideo","pipe:1"]).stdout(Stdio::piped()).spawn().map_err(|e|format!("FFmpeg: {e}"))?;
 self.proc=Some(Process(child));self.index=start-1;self.rgb.resize(w*h*3,0);
 }
 let p=&mut self.proc.as_mut().unwrap().0;
@@ -40,3 +40,4 @@ self.index+=1;
 Ok(())
 }
 }
+
