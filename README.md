@@ -1,4 +1,4 @@
-# ECH0_FRAME 1.0.0
+# ECH0_FRAME 1.1.0
 
 Aplicativo portátil para comparar dois instantes de um vídeo ou duas fontes locais no Windows 10/11 x64. Funciona offline. Extraia o ZIP por inteiro e abra **ech0_frame.exe**. Mantenha ffmpeg.exe e ffprobe.exe na mesma pasta.
 
@@ -11,11 +11,11 @@ O filtro inicial é PH0SPH0R. Role para cima para voltar um efeito ou para baixo
 ## Uso
 
 1. Arraste um MP4, MOV, MKV ou WebM para o preview vazio para abrir a mesma fonte em A e B (B começa três frames atrás). Um segundo vídeo no preview substitui B ou preenche a vaga disponível.
-   - No rodapé, clique em uma fonte preenchida para removê-la da sessão. O arquivo permanece no disco. Clique em um espaço vazio para escolher um único vídeo ou solte um arquivo sobre A ou B para substituir diretamente. Passe o mouse sobre o nome para ver o caminho completo.
-   - Com uma única fonte, a reprodução e a exportação usam o vídeo sem efeitos nem delays, com áudio opcional dessa fonte. Os ajustes voltam a valer quando A e B estiverem preenchidas.
+   - No rodapé, clique em uma fonte preenchida para removê-la da sessão. O arquivo permanece no disco. Clique em um espaço vazio para escolher um único vídeo ou solte um arquivo sobre A ou B para substituir diretamente. Passe o mouse sobre A ou B para ver o nome do arquivo.
+   - Com uma única fonte, a reprodução e a exportação usam o vídeo sem composição nem delays, com inversão opcional, com áudio opcional dessa fonte. Os ajustes voltam a valer quando A e B estiverem preenchidas.
    - Arraste a barra de título personalizada para mover a janela. Clique duas vezes para maximizar ou restaurar. Use as bordas para redimensionar e os botões no canto superior direito para minimizar, maximizar ou fechar.
-2. Use Espaço para reproduzir ou pausar. Arraste a barra de tempo para buscar. Ajuste os delays em frames de A, inclusive pelo valor numérico. Um valor positivo mostra um instante anterior. Antes do início e após o fim, a imagem fica no primeiro ou último quadro.
-3. Selecione EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PH0SPH0R ou ANAGLYPH. Abra **+** para ajustar as camadas. Inverter atua antes do efeito, portanto inverter B em EXTRACTION cancela sua inversão automática. RESET mantém delays e modo. Tab alterna a visualização limpa e Esc fecha painéis.
+2. Clique na prévia, use o botão ciano entre A e B ou pressione Espaço para reproduzir ou pausar. A prévia se repete automaticamente. A exportação conserva a duração de uma passagem. Arraste a barra de tempo para buscar. Ajuste os delays em frames de A, inclusive pelo valor numérico. Um valor positivo mostra um instante anterior. Antes do início e após o fim, a imagem fica no primeiro ou último quadro.
+3. Selecione EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PH0SPH0R ou ANAGLYPH. Abra **+** ou clique com a roda do mouse na prévia para ajustar as camadas. O clique direito na prévia alterna INVERT INPUT na camada selecionada (A inicialmente) ou na única fonte presente. O indicador INV identifica a fonte invertida. Inverter atua antes do efeito, portanto inverter B em EXTRACTION cancela sua inversão automática. RESET mantém delays e modo. Tab alterna a visualização limpa e Esc fecha painéis.
 4. Em EXPORT selecione um caminho novo, tamanho, FPS e CRF (menor dá mais qualidade). Áudio de A é opcional e só aparece na saída. A exportação usa os ajustes do momento em que começou. Clique no progresso para cancelar. Nunca substitui arquivos existentes.
 
 ## Compilação e distribuição
@@ -25,10 +25,10 @@ No Windows x64 com Rust estável MSVC (edição 2024, testado com Rust 1.100.1),
 ```powershell
 cargo build --release --locked
 pwsh -File ./package.ps1
-./dist/ech0_frame.exe
+./dist/1.1.0/ech0_frame.exe
 ```
 
-O script monta dist/ e ECH0_FRAME-1.0.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. O arquivo .zip.sha256 permite conferir a integridade do pacote. Apenas a preparação da build requer downloads.
+O script monta dist/1.1.0/ e ECH0_FRAME-1.1.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. O arquivo .zip.sha256 permite conferir a integridade do pacote. Apenas a preparação da build requer downloads.
 
 FFmpeg e FFprobe são processos externos da distribuição Gyan GPLv3. LICENSE-FFmpeg e README.txt acompanham a build com configuração e referência ao código-fonte. THIRD-PARTY.txt lista licenças Rust e avisos disponíveis, incluindo fontes. Antes de redistribuição pública, conferir os avisos e disponibilizar o código-fonte correspondente completo dos binários GPL e componentes incluídos.
 
@@ -54,4 +54,4 @@ $env:ECH0_STATS = "1"
 ./dist/ech0_frame.exe --play video.mp4
 ```
 
-O último teste Cargo requer os executáveis em dist/ e gera mídia temporária. Verifica efeitos, seek, limites, exportação, áudio, cancelamento e colisão de destino. ECH0_STATS mostra na janela a média acumulada de atualizações do preview, útil em reprodução contínua. Para conferir manualmente, zere ambos os delays com um vídeo duplicado e espere cinza médio em EXTRACTION e preto em DIFFERENCE. Teste pausa, seek, troca de fontes e cancelamento com seus vídeos.
+O último teste Cargo requer os executáveis em dist/1.1.0/ e gera mídia temporária. Verifica efeitos, seek, limites, exportação, áudio, cancelamento e colisão de destino. ECH0_STATS mostra na janela a média acumulada de atualizações do preview, útil em reprodução contínua. Para conferir manualmente, zere ambos os delays com um vídeo duplicado e espere cinza médio em EXTRACTION e preto em DIFFERENCE. Teste pausa, seek, troca de fontes e cancelamento com seus vídeos.

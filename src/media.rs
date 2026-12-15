@@ -15,7 +15,9 @@ pub fn tool(name: &str) -> Command {
         || (dir.starts_with(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target"))
             && !dir.join(name).exists())
     {
-        dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dist");
+        dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("dist")
+            .join(env!("CARGO_PKG_VERSION"));
     }
     let mut c = Command::new(dir.join(name));
     c.creation_flags(0x08000000).stdin(Stdio::null());
