@@ -28,6 +28,14 @@ impl Timeline {
         Some(Self { clips, size })
     }
 }
+pub fn loop_position(t: f64, elapsed: f64, duration: f64) -> f64 {
+    (t + elapsed).rem_euclid(duration)
+}
+#[test]
+fn loop_wraps() {
+    assert_eq!(loop_position(1.75, 0.25, 2.), 0.);
+    assert_eq!(loop_position(1.75, 4.5, 2.), 0.25);
+}
 pub fn sample(t: f64, delay: i32, fps: f64, duration: f64) -> i64 {
     ((t * fps + 1e-7).floor() as i64 - delay as i64)
         .clamp(0, ((duration * fps - 1e-6).ceil() as i64 - 1).max(0))
@@ -48,7 +56,11 @@ impl Pair {
             let Some(c) = &line.clips[i] else { continue };
             if !line.paired() {
                 r.get(c, sample(t, 0, fps, c.duration), fps, line.size)?;
-                return Ok(r.rgb.clone());
+                return Ok(if fx.layers[i].invert {
+                    r.rgb.iter().map(|v| 255 - v).collect()
+                } else {
+                    r.rgb.clone()
+                });
             }
             r.get(c, sample(t, fx.delay[i], fps, c.duration), fps, line.size)?;
         }

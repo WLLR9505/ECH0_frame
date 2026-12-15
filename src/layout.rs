@@ -252,7 +252,8 @@ impl App {
         let right = r.right();
         let wing = (w * 0.22).clamp(150., 250.);
         let gap = if w > 850. { 22. } else { 6. };
-        let slot_width = w / 2. - wing - gap - 5.;
+        let play = Rect::from_center_size(r.center(), vec2(h * 1.45, h));
+        let slot_width = w / 2. - wing - gap - play.width() / 2. - 7.;
         let paired = self.line.as_ref().is_some_and(Timeline::paired);
         let mut target = None;
         let dropping =
@@ -266,12 +267,46 @@ impl App {
             1.,
             gray(65),
         );
+        let c = play.center();
+        let active = self.line.is_some();
+        let hover = if active {
+            let res = hit(ui, play, "play").on_hover_text(if self.clock.is_some() {
+                "Pausar · Espaço"
+            } else {
+                "Reproduzir · Espaço"
+            });
+            if res.clicked() {
+                self.toggle();
+            }
+            res.hovered()
+        } else {
+            false
+        };
+        let cyan = if !active {
+            Color32::from_rgb(28, 147, 158)
+        } else if hover {
+            Color32::from_rgb(119, 248, 255)
+        } else {
+            Color32::from_rgb(0, 226, 243)
+        };
+        p.rect_filled(play, 0., cyan);
+        if self.clock.is_some() {
+            for d in [-4., 4.] {
+                line(&p, c + vec2(d, -8.), c + vec2(d, 8.), 4., Color32::BLACK);
+            }
+        } else {
+            p.add(Shape::convex_polygon(
+                vec![c + vec2(-6., -9.), c + vec2(9., 0.), c + vec2(-6., 9.)],
+                Color32::BLACK,
+                Stroke::NONE,
+            ));
+        }
         for i in 0..2 {
             let b = box_at(
                 if i == 0 {
-                    r.center().x - 5. - slot_width
+                    play.left() - 7. - slot_width
                 } else {
-                    r.center().x + 5.
+                    play.right() + 7.
                 },
                 y,
                 slot_width,
@@ -289,7 +324,7 @@ impl App {
             let res = hit(ui, b, ("slot", i)).on_hover_text(if let Some(path) = path {
                 format!(
                     "{}\nClique para remover {} · Arraste para substituir",
-                    path.display(),
+                    path.file_name().unwrap_or_default().to_string_lossy(),
                     ["A", "B"][i]
                 )
             } else {
@@ -313,49 +348,24 @@ impl App {
                     5.,
                 ));
             }
-            let badge =
-                Rect::from_center_size(b.left_center() + vec2(h * 0.5, 0.), Vec2::splat(h - 14.));
-            if filled {
-                p.rect_filled(badge, 0., fg);
-            } else {
-                p.rect_stroke(badge, 0., Stroke::new(1_f32, fg), StrokeKind::Inside);
-            }
             label(
                 &p,
-                badge.center(),
+                b.center(),
                 Align2::CENTER_CENTER,
                 ["A", "B"][i],
-                16.,
-                if filled {
-                    if hot { gray(255) } else { gray(0) }
-                } else {
-                    fg
-                },
-            );
-            let name = path
-                .and_then(|q| q.file_name())
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| {
-                    if slot_width > 215. {
-                        "ADICIONAR VÍDEO".into()
-                    } else {
-                        "ADICIONAR".into()
-                    }
-                });
-            let n = ((slot_width - h - 33.) / 8.6).max(2.) as usize;
-            let text = if name.chars().count() > n {
-                format!("{}…", name.chars().take(n - 1).collect::<String>())
-            } else {
-                name
-            };
-            label(
-                &p.with_clip_rect(Rect::from_min_max(b.min, b.max - vec2(29., 0.))),
-                b.left_center() + vec2(h + 2., 0.),
-                Align2::LEFT_CENTER,
-                text,
-                14.,
+                19.,
                 fg,
             );
+            if filled && self.fx.layers[i].invert {
+                label(
+                    &p,
+                    b.left_center() + vec2(9., 0.),
+                    Align2::LEFT_CENTER,
+                    "INV",
+                    11.,
+                    fg,
+                );
+            }
             cross(
                 &p,
                 b.right_center() - vec2(17., 0.),
@@ -473,20 +483,9 @@ impl App {
             }
             let mid = (a + b) * 0.5;
             let (start, x) = if i == 0 {
-                if hit(ui, Rect::from_center_size(c, vec2(32., 24.)), "play").clicked() {
-                    self.toggle();
-                }
-                if self.clock.is_some() {
-                    for d in [-4., 4.] {
-                        line(&p, c + vec2(d, -8.), c + vec2(d, 8.), 4., col);
-                    }
-                } else {
-                    p.add(Shape::convex_polygon(
-                        vec![c + vec2(-6., -9.), c + vec2(9., 0.), c + vec2(-6., 9.)],
-                        col,
-                        Stroke::NONE,
-                    ));
-                }
+                p.circle_stroke(c, 7., Stroke::new(1.3_f32, col));
+                line(&p, c, c - vec2(0., 4.), 1.3, col);
+                line(&p, c, c + vec2(3., 1.), 1.3, col);
                 for (j, v) in (0..(b - a) as usize).step_by(9).enumerate() {
                     let x = a + v as f32;
                     line(
@@ -576,6 +575,19 @@ impl App {
         for file in ctx.input(|i| i.raw.dropped_files.clone()) {
             if let Some(path) = file.path {
                 self.load(path, slot);
+            }
+        }
+        if !self.save && !ctx.memory(|m| m.any_popup_open()) {
+            let preview = ui.interact(rect, ui.id().with("preview"), Sense::click());
+            if preview.clicked_by(PointerButton::Primary) {
+                self.toggle();
+            }
+            if preview.clicked_by(PointerButton::Middle) {
+                self.params = !self.params;
+            }
+            if preview.clicked_by(PointerButton::Secondary) && self.line.is_some() {
+                let layer = &mut self.fx.layers[self.layer];
+                layer.invert = !layer.invert;
             }
         }
         let paint = ui.painter();
