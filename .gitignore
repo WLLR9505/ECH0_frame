@@ -34,3 +34,4 @@ rustc-ice-*.txt
 *.webm
 *.mkv
 /build.log
+/ECH0_FRAME-*.zip
