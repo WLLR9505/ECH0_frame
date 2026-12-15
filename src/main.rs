@@ -19,6 +19,7 @@ use timing::*;
 type Job = (Timeline, f64, Fx);
 type Task = (Arc<Status>, thread::JoinHandle<Res<()>>);
 struct App {
+    logo: TextureHandle,
     theme: theme::Mode,
     line: Option<Timeline>,
     fx: Fx,
@@ -50,17 +51,20 @@ impl Drop for App {
     }
 }
 fn main() -> eframe::Result {
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
+        .expect("bundled icon");
     eframe::run_native(
-        "ECH0_FRAME",
+        concat!("ECH0_FRAME ", env!("CARGO_PKG_VERSION")),
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
+                .with_icon(icon.clone())
                 .with_decorations(false)
                 .with_inner_size([1120., 700.])
                 .with_min_inner_size([640., 400.])
                 .with_drag_and_drop(true),
             ..Default::default()
         },
-        Box::new(|cc| {
+        Box::new(move |cc| {
             let ctx = cc.egui_ctx.clone();
             theme::setup(&ctx);
             let (tx, jobs) = channel::<Option<Job>>();
@@ -82,6 +86,14 @@ fn main() -> eframe::Result {
                 }
             });
             let mut app = App {
+                logo: cc.egui_ctx.load_texture(
+                    "icon",
+                    ColorImage::from_rgba_unmultiplied(
+                        [icon.width as usize, icon.height as usize],
+                        &icon.rgba,
+                    ),
+                    TextureOptions::LINEAR,
+                ),
                 theme: Default::default(),
                 line: None,
                 fx: Fx::default(),
