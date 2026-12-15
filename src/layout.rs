@@ -37,7 +37,7 @@ fn hit(ui: &Ui, r: Rect, key: impl std::hash::Hash) -> Response {
     ui.interact(r, ui.id().with(key), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
 }
-fn title(ui: &Ui, r: Rect, mode: &mut theme::Mode) {
+fn title(ui: &Ui, r: Rect, mode: &mut theme::Mode, logo: TextureId) {
     let gray = palette(ui.painter());
     let switch = box_at(r.right() - 192., r.top(), 48., r.height());
     let center = switch.center();
@@ -85,17 +85,12 @@ fn title(ui: &Ui, r: Rect, mode: &mut theme::Mode) {
     } else if drag.drag_started() {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag)
     }
-    for (j, row) in ["01010", "11111", "01010"].iter().enumerate() {
-        for (i, b) in row.bytes().enumerate() {
-            if b == b'1' {
-                p.rect_filled(
-                    box_at(r.left() + i as f32 * 7., y - 10.5 + j as f32 * 7., 7., 7.),
-                    0.,
-                    gray(255),
-                );
-            }
-        }
-    }
+    p.image(
+        logo,
+        Rect::from_center_size(pos2(r.left() + 17., y), Vec2::splat(32.)),
+        Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+        Color32::WHITE,
+    );
     for dx in [0., 0.9] {
         p.text(
             pos2(r.left() + 46. + dx, y),
@@ -112,7 +107,13 @@ fn title(ui: &Ui, r: Rect, mode: &mut theme::Mode) {
             r.center(),
             Align2::CENTER_CENTER,
             ctx.data(|d| d.get_temp::<String>(Id::new("fps_label")))
-                .unwrap_or_else(|| "T E M P O R A L   C O M P O S I T O R   /   0 1".into()),
+                .unwrap_or_else(|| {
+                    concat!(
+                        "T E M P O R A L   C O M P O S I T O R   /   ",
+                        env!("CARGO_PKG_VERSION")
+                    )
+                    .into()
+                }),
             11.,
             gray(155),
         );
@@ -560,7 +561,12 @@ impl App {
             resize(ui);
             all
         } else {
-            title(ui, box_at(pad, 5., body.width(), h), &mut self.theme);
+            title(
+                ui,
+                box_at(pad, 5., body.width(), h),
+                &mut self.theme,
+                self.logo.id(),
+            );
             let bottom = box_at(pad, all.height() - h - 16., body.width(), h);
             slot = self.footer(ui, bottom);
             let rails = box_at(pad, bottom.top() - h * 2.3 - 17., body.width(), h * 2.3);
