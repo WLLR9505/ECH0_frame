@@ -1,22 +1,56 @@
-# ECH0_FRAME 1.1.0
+<p align="center">
+  <img src="assets/icon.png" width="96" height="96" alt="Ícone do ECH0_FRAME, um E inclinado com rastro verde">
+</p>
+<h1 align="center">ECH0_FRAME</h1>
+<p align="center"><strong>Veja o que mudou entre dois quadros de um vídeo.</strong><br>
+Windows 10 e 11 · x64 · Offline · v1.1.0</p>
+<p align="center">
+  <a href="https://github.com/WLLR9505/ECH0_frame/releases/download/v1.1.0/ECH0_FRAME-1.1.0-Setup-x64.exe"><strong>Baixar instalador (.exe)</strong></a> ·
+  <a href="https://github.com/WLLR9505/ECH0_frame/releases/download/v1.1.0/ECH0_FRAME-1.1.0-win64.zip">Versão portátil (.zip)</a> ·
+  <a href="https://github.com/WLLR9505/ECH0_frame/releases/tag/v1.1.0">Notas da versão</a>
+</p>
 
-Aplicativo portátil para comparar dois instantes de um vídeo ou duas fontes locais no Windows 10/11 x64. Funciona offline. Extraia o ZIP por inteiro e abra **ech0_frame.exe**. Mantenha ffmpeg.exe e ffprobe.exe na mesma pasta.
+## Como o movimento aparece
 
-## Aparência e filtros
+O ECH0_FRAME sobrepõe dois instantes do mesmo vídeo ou compara duas gravações. No exemplo abaixo, a fonte **A** mostra o instante atual e **B** mostra o que aconteceu três quadros antes. A 30 FPS, isso equivale a 0,1 segundo.
 
-O botão à esquerda de minimizar alterna entre A (automático), sol (dia) e lua (noite). A cada abertura o app começa em A e usa a hora local do Windows. O tema claro vale das 07h até antes das 18h. Os temas afetam apenas a interface.
+| Vídeo original | PH0SPH0R · B com atraso de 3 quadros |
+|:---:|:---:|
+| ![Anéis azuis e dourados sobre uma grade fixa](docs/images/original.png) | ![Os contornos em movimento aparecem em verde e a grade desaparece](docs/images/resultado.png) |
 
-O filtro inicial é PH0SPH0R. Role para cima para voltar um efeito ou para baixo para avançar, em ciclo. Feche os painéis e menus antes de usar a roda. O desenho de fundo acompanha a seleção enquanto não há vídeo. Os numerais usam Georgia Italic do Windows quando disponível, com alternativa sem serifa.
+Repare na grade ao fundo. Como ela permanece no mesmo lugar, fica preta. O filtro realça em verde as diferenças de luminosidade dos anéis. Tremores de câmera e mudanças de iluminação também podem aparecer.
 
-## Uso
+**Experimente em um minuto.** Abra o aplicativo e arraste um vídeo para a prévia. Ele ocupa A e B automaticamente, sem duplicar o arquivo no disco. Clique na imagem para reproduzir. Zere o atraso de B e depois volte a +03 FR para ver a diferença.
 
-1. Arraste um MP4, MOV, MKV ou WebM para o preview vazio para abrir a mesma fonte em A e B (B começa três frames atrás). Um segundo vídeo no preview substitui B ou preenche a vaga disponível.
-   - No rodapé, clique em uma fonte preenchida para removê-la da sessão. O arquivo permanece no disco. Clique em um espaço vazio para escolher um único vídeo ou solte um arquivo sobre A ou B para substituir diretamente. Passe o mouse sobre A ou B para ver o nome do arquivo.
-   - Com uma única fonte, a reprodução e a exportação usam o vídeo sem composição nem delays, com inversão opcional, com áudio opcional dessa fonte. Os ajustes voltam a valer quando A e B estiverem preenchidas.
-   - Arraste a barra de título personalizada para mover a janela. Clique duas vezes para maximizar ou restaurar. Use as bordas para redimensionar e os botões no canto superior direito para minimizar, maximizar ou fechar.
-2. Clique na prévia, use o botão ciano entre A e B ou pressione Espaço para reproduzir ou pausar. A prévia se repete automaticamente. A exportação conserva a duração de uma passagem. Arraste a barra de tempo para buscar. Ajuste os delays em frames de A, inclusive pelo valor numérico. Um valor positivo mostra um instante anterior. Antes do início e após o fim, a imagem fica no primeiro ou último quadro.
-3. Selecione EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PH0SPH0R ou ANAGLYPH. Abra **+** ou clique com a roda do mouse na prévia para ajustar as camadas. O clique direito na prévia alterna INVERT INPUT na camada selecionada (A inicialmente) ou na única fonte presente. O indicador INV identifica a fonte invertida. Inverter atua antes do efeito, portanto inverter B em EXTRACTION cancela sua inversão automática. RESET mantém delays e modo. Tab alterna a visualização limpa e Esc fecha painéis.
-4. Em EXPORT selecione um caminho novo, tamanho, FPS e CRF (menor dá mais qualidade). Áudio de A é opcional e só aparece na saída. A exportação usa os ajustes do momento em que começou. Clique no progresso para cancelar. Nunca substitui arquivos existentes.
+## Mapa da interface
+
+![Captura do ECH0_FRAME com sete marcações verdes para tema, prévia, tempo, atrasos, efeitos, fontes e exportação](docs/images/mapa.png)
+
+| Nº | Controle | Como usar |
+|:--:|---|---|
+| **1** | Tema | Alterne entre **A** (automático), sol e lua. No automático, o tema claro vai das 07h às 18h, pelo relógio do Windows. |
+| **2** | Prévia | Clique para reproduzir ou pausar. A prévia se repete em loop. Use **Tab** para ocultar ou restaurar os controles. |
+| **3** | Tempo | Arraste o marcador para ir a outro instante. À direita ficam a posição atual e a duração total. |
+| **4** | Atrasos A e B | Ajuste as barras ou edite o número de quadros (**FR**). Valores positivos mostram um instante anterior. Valores negativos adiantam a fonte. |
+| **5** | Efeito e parâmetros | Escolha um filtro na lista ou gire a roda do mouse. O botão **+** abre os ajustes da camada. |
+| **6** | Fontes e reprodução | Passe o cursor sobre **A** ou **B** para ver o nome do arquivo. Clique para remover a fonte ou arraste outro vídeo sobre ela para substituí-la. O botão ciano e a barra de espaço alternam entre reproduzir e pausar. |
+| **7** | Exportação | Clique em **EXPORT** para salvar um MP4. O loop da prévia não altera a duração do arquivo. |
+
+## Ajustar e exportar
+
+| Parâmetros · tema claro | Exportação · tema escuro |
+|:---:|:---:|
+| [![Painel PARAMETERS aberto com a camada B selecionada e o filtro EXTRACTION](docs/images/ajustes.png)](docs/images/ajustes.png) | [![Painel EXPORT com destino, resolução, FPS, qualidade e áudio](docs/images/exportar.png)](docs/images/exportar.png) |
+| Clique com a roda do mouse na prévia para abrir ou fechar o painel. Selecione **A** ou **B** e ajuste posição, cor e inversão. | Escolha um nome novo, resolução, FPS e qualidade. Um **CRF** menor aumenta a qualidade. Ative o áudio se desejar e clique em **GERAR MP4**. |
+
+- **Clique direito na prévia** alterna **INVERT INPUT** na camada selecionada, inicialmente A. A marca **INV** identifica a fonte invertida. Em EXTRACTION, inverter B cancela a inversão automática do efeito.
+- **RESET** restaura os ajustes sem mudar o filtro nem os atrasos. **Esc** fecha os painéis. Com os menus fechados, use a roda para percorrer EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PH0SPH0R e ANAGLYPH.
+- **Um segundo vídeo** solto na prévia substitui B ou preenche a vaga disponível. Com apenas uma fonte, a inversão continua disponível, mas a composição e os atrasos ficam inativos.
+- **Ao exportar**, o aplicativo usa os ajustes do início da operação e o áudio opcional de A ou da única fonte. Clique no progresso para cancelar. Os arquivos existentes são preservados.
+
+## Instalação
+
+Execute o instalador e abra **ECH0_FRAME** pelo menu Iniciar. Se preferir a versão portátil, extraia o ZIP inteiro e mantenha **ech0_frame.exe**, **ffmpeg.exe** e **ffprobe.exe** na mesma pasta. Ambos os pacotes incluem suporte a MP4, MOV, MKV e WebM, conforme os codecs do arquivo.
 
 ## Compilação e distribuição
 
@@ -51,7 +85,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cargo test --release -- --include-ignored
 $env:ECH0_STATS = "1"
-./dist/ech0_frame.exe --play video.mp4
+./dist/1.1.0/ech0_frame.exe --play video.mp4
 ```
 
 O último teste Cargo requer os executáveis em dist/1.1.0/ e gera mídia temporária. Verifica efeitos, seek, limites, exportação, áudio, cancelamento e colisão de destino. ECH0_STATS mostra na janela a média acumulada de atualizações do preview, útil em reprodução contínua. Para conferir manualmente, zere ambos os delays com um vídeo duplicado e espere cinza médio em EXTRACTION e preto em DIFFERENCE. Teste pausa, seek, troca de fontes e cancelamento com seus vídeos.
