@@ -22,7 +22,7 @@ struct App {
     t: f64,
     clock: Option<Instant>,
     texture: Option<TextureHandle>,
-    tx: Option<Sender<Job>>,
+    tx: Option<Sender<Option<Job>>>,
     rx: Receiver<Res<ColorImage>>,
     worker: Option<thread::JoinHandle<()>>,
     busy: bool,
@@ -88,11 +88,15 @@ fn main() -> eframe::Result {
                     k.corner_radius = CornerRadius::ZERO;
                 }
             });
-            let (tx, jobs) = channel::<Job>();
+            let (tx, jobs) = channel::<Option<Job>>();
             let (send, rx) = channel();
             let worker = thread::spawn(move || {
                 let mut pair = Pair::default();
-                for (line, t, fx) in jobs {
+                for job in jobs {
+                    let Some((line, t, fx)) = job else {
+                        pair = Pair::default();
+                        continue;
+                    };
                     let r = pair
                         .render(&line, t, &fx)
                         .map(|b| ColorImage::from_rgb(line.size, &b));
@@ -159,18 +163,19 @@ impl App {
                 return;
             }
         };
-        let mut clips = self
-            .line
-            .as_ref()
-            .map(|l| l.clips.clone())
-            .unwrap_or([c.clone(), c.clone()]);
-        clips[slot.unwrap_or(1)] = c;
-        let a = &clips[0];
-        let ratio = (960. / a.w as f64).min(540. / a.h as f64).min(1.);
-        let size = [a.w, a.h].map(|n| ((n as f64 * ratio).round() as usize).max(1));
-        self.out.fps = a.fps;
-        self.out.path = a.path.with_extension("echo.mp4");
-        self.line = Some(Timeline { clips, size });
+        self.change(slot, Some(c));
+    }
+    fn change(&mut self, slot: Option<usize>, clip: Option<Clip>) {
+        self.line = Timeline::change(self.line.as_ref(), slot, clip);
+        self.params = false;
+        self.save = false;
+        if let Some(l) = &self.line {
+            let a = l.primary();
+            self.out.fps = a.fps;
+            self.out.path = a.path.with_extension("echo.mp4");
+        } else {
+            let _ = self.tx.as_ref().unwrap().send(None);
+        }
         self.t = 0.;
         self.clock = None;
         self.last = None;
@@ -181,7 +186,7 @@ impl App {
         if let Some(l) = &self.line
             && self.clock.take().is_none()
         {
-            if self.t >= l.clips[0].duration {
+            if self.t >= l.primary().duration {
                 self.t = 0.
             }
             self.clock = Some(Instant::now());
@@ -207,7 +212,7 @@ if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::def
             .resizable(false)
             .show(ctx, |ui| {
                 if let Some(line) = &self.line {
-                    let a = &line.clips[0];
+                    let a = line.primary();
                     if ui.button("DESTINO ...").clicked()
                         && let Some(p) = rfd::FileDialog::new()
                             .add_filter("MP4", &["mp4"])
@@ -239,7 +244,14 @@ if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::def
                         }
                     });
                     ui.add(Slider::new(&mut self.out.crf, 12..=32).text("CRF · menor = melhor"));
-                    ui.checkbox(&mut self.out.audio, "AUDIO A");
+                    ui.checkbox(
+                        &mut self.out.audio,
+                        if line.clips[0].is_some() {
+                            "AUDIO A"
+                        } else {
+                            "AUDIO B"
+                        },
+                    );
                     if self.out.path.exists() {
                         ui.label("Arquivo existente. Escolha outro nome.");
                     } else {
@@ -249,7 +261,7 @@ if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::def
             });
         if start {
             let mut line = self.line.clone().unwrap();
-            let a = &line.clips[0];
+            let a = line.primary();
             line.size = [a.w, a.h].map(|n| (n / self.scale).max(2));
             let s = Arc::new(Status::default());
             let st = s.clone();
@@ -286,9 +298,9 @@ impl eframe::App for App {
         if let Some(prev) = self.clock.replace(Instant::now()) {
             self.t += prev.elapsed().as_secs_f64();
             if let Some(l) = &self.line
-                && self.t >= l.clips[0].duration
+                && self.t >= l.primary().duration
             {
-                self.t = l.clips[0].duration;
+                self.t = l.primary().duration;
                 self.clock = None;
             }
             ctx.request_repaint_after(Duration::from_millis(10));
@@ -344,7 +356,7 @@ impl eframe::App for App {
                         let path = self
                             .line
                             .as_ref()
-                            .map(|l| l.clips[i].path.clone())
+                            .and_then(|l| l.clips[i].as_ref().map(|c| c.path.clone()))
                             .unwrap_or_default();
                         let name = path
                             .file_name()
@@ -437,7 +449,7 @@ impl eframe::App for App {
             if self.clean {
                 return;
             }
-            let dur = self.line.as_ref().map_or(0., |l| l.clips[0].duration);
+            let dur = self.line.as_ref().map_or(0., |l| l.primary().duration);
             ui.add_enabled_ui(dur > 0., |ui| {
                 ui.horizontal(|ui| {
                     if ui
@@ -495,10 +507,10 @@ impl eframe::App for App {
         if !self.busy
             && let Some(l) = &self.line
         {
-            let fps = l.clips[0].fps;
+            let fps = l.primary().fps;
             let job = (l.clone(), (self.t * fps).floor() / fps, self.fx);
             if self.last.as_ref() != Some(&job) {
-                self.busy = self.tx.as_ref().unwrap().send(job.clone()).is_ok();
+                self.busy = self.tx.as_ref().unwrap().send(Some(job.clone())).is_ok();
                 self.last = Some(job);
             }
         }
