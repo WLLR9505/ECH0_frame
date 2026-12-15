@@ -167,6 +167,10 @@ fn roundtrip() {
     assert_eq!(solo.size, [144, 192]);
     let raw = pair.render(&solo, 0.5, &f).unwrap();
     assert_eq!(raw, pair.render(&solo, 0.5, &Fx::default()).unwrap());
+    let mut inverted = f;
+    inverted.layers[1].invert = true;
+    let negative = pair.render(&solo, 0.5, &inverted).unwrap();
+    assert!(raw.iter().zip(negative).all(|(a, b)| *a == 255 - b));
     let solo_path = dir.path().join("solo.mp4");
     encode(
         solo,
