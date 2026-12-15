@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod export;
 mod fx;
+mod layout;
 mod media;
 mod timing;
 use eframe::egui::*;
@@ -51,8 +52,9 @@ fn main() -> eframe::Result {
         "ECH0_FRAME",
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
-                .with_inner_size([1040., 740.])
-                .with_min_inner_size([540., 380.])
+                .with_decorations(false)
+                .with_inner_size([1120., 700.])
+                .with_min_inner_size([640., 400.])
                 .with_drag_and_drop(true),
             ..Default::default()
         },
@@ -195,14 +197,15 @@ impl App {
     fn panels(&mut self, ctx: &Context) {
         Window::new("PARAMETERS").open(&mut self.params).resizable(false).show(ctx,|ui|{
 ui.horizontal(|ui|{ui.label("LAYER");ui.selectable_value(&mut self.layer,0," A ");ui.selectable_value(&mut self.layer,1," B ");});
-let f=&mut self.fx;
+if !self.line.as_ref().is_some_and(Timeline::paired){ui.label("Os ajustes são aplicados com A e B.");}let f=&mut self.fx;
 if f.mode==0{ui.add(Slider::new(&mut f.opacity,0.0..=1.).text("OPACITY B"));}
 ui.add(Slider::new(&mut f.gain,0.0..=4.).text("INTENSITY"));
 let l=&mut f.layers[self.layer];
 ui.add(Slider::new(&mut l.x,-500..=500).text("OFFSET X"));
 ui.add(Slider::new(&mut l.y,-500..=500).text("OFFSET Y"));
 ui.add(Slider::new(&mut l.hue,-180.0..=180.).text("HUE"));
-ui.checkbox(&mut l.invert,"INVERT INPUT").on_hover_text("Inverte antes do efeito. Em EXTRACTION, inverter B cancela a inversão automática.");
+let help="Inverte antes do efeito. Em EXTRACTION, inverter B cancela a inversão automática.";
+ui.checkbox(&mut l.invert,"INVERT INPUT").on_hover_text(help);
 ui.checkbox(&mut l.gray,"GRAYSCALE");
 if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::default()};}
 });
@@ -321,6 +324,15 @@ impl eframe::App for App {
                                 *v
                             });
                             if n % 10 == 0 {
+                                ctx.data_mut(|d| {
+                                    d.insert_temp(
+                                        Id::new("fps_label"),
+                                        format!(
+                                            "PREVIEW   /   {:.1} FPS",
+                                            (n - 1) as f64 / start.elapsed().as_secs_f64()
+                                        ),
+                                    )
+                                });
                                 ctx.send_viewport_cmd(ViewportCommand::Title(format!(
                                     "ECH0_FRAME | {:.1} FPS",
                                     (n - 1) as f64 / start.elapsed().as_secs_f64()
@@ -348,161 +360,9 @@ impl eframe::App for App {
                 Err(_) => self.msg = "Erro na exportação".into(),
             }
         }
-        let mut slot = None;
-        CentralPanel::default().show(ctx, |ui| {
-            if !self.clean {
-                ui.columns(2, |cols| {
-                    for (i, u) in cols.iter_mut().enumerate() {
-                        let path = self
-                            .line
-                            .as_ref()
-                            .and_then(|l| l.clips[i].as_ref().map(|c| c.path.clone()))
-                            .unwrap_or_default();
-                        let name = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("ADICIONAR VÍDEO");
-                        let res = u
-                            .add_sized(
-                                [u.available_width(), 26.],
-                                Button::new(format!(
-                                    "{}  /  {}",
-                                    ["A", "B"][i],
-                                    name.chars().take(26).collect::<String>()
-                                ))
-                                .truncate(),
-                            )
-                            .on_hover_text(path.display().to_string());
-                        if ctx
-                            .input(|s| s.pointer.latest_pos().is_some_and(|p| res.rect.contains(p)))
-                        {
-                            slot = Some(i);
-                        }
-                        if res.clicked()
-                            && let Some(p) = rfd::FileDialog::new()
-                                .add_filter("Vídeo", &["mp4", "mov", "mkv", "webm", "avi"])
-                                .pick_file()
-                        {
-                            self.load(p, Some(i));
-                        }
-                    }
-                });
-            }
-            for file in ctx.input(|i| i.raw.dropped_files.clone()) {
-                if let Some(p) = file.path {
-                    self.load(p, slot);
-                }
-            }
-            let (rect, _) = ui.allocate_exact_size(
-                vec2(
-                    ui.available_width(),
-                    (ui.available_height() - if self.clean { 0. } else { 119. }).max(1.),
-                ),
-                Sense::hover(),
-            );
-            let paint = ui.painter();
-            paint.rect_filled(rect, 0., Color32::BLACK);
-            if let Some(tex) = &self.texture {
-                let size = tex.size_vec2();
-                let k = (rect.width() / size.x).min(rect.height() / size.y);
-                paint.image(
-                    tex.id(),
-                    Rect::from_center_size(rect.center(), size * k),
-                    Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-                    Color32::WHITE,
-                );
-            } else {
-                paint.text(
-                    rect.center(),
-                    Align2::CENTER_CENTER,
-                    if self.line.is_some() {
-                        "DECODIFICANDO ..."
-                    } else {
-                        "[ + ]   ARRASTE UM VÍDEO AQUI"
-                    },
-                    FontId::monospace(15.),
-                    Color32::from_gray(135),
-                );
-            }
-            if let Some((s, _)) = &self.task {
-                ui.put(
-                    Rect::from_center_size(rect.center(), vec2(220., 36.)),
-                    Button::new(format!("{}%   /   CANCELAR", s.percent.load(Relaxed))),
-                )
-                .clicked()
-                .then(|| s.cancel.store(true, Relaxed));
-                ctx.request_repaint_after(Duration::from_millis(100));
-            } else if !self.msg.is_empty()
-                && ui
-                    .put(
-                        Rect::from_center_size(
-                            rect.center_bottom() - vec2(0., 32.),
-                            vec2(rect.width() - 20., 40.),
-                        ),
-                        Button::new(&self.msg).truncate(),
-                    )
-                    .on_hover_text(&self.msg)
-                    .clicked()
-            {
-                self.msg.clear();
-            }
-            if self.clean {
-                return;
-            }
-            let dur = self.line.as_ref().map_or(0., |l| l.primary().duration);
-            ui.add_enabled_ui(dur > 0., |ui| {
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_sized(
-                            [36., 24.],
-                            Button::new(if self.clock.is_some() { "II" } else { ">" }),
-                        )
-                        .clicked()
-                    {
-                        self.toggle();
-                    }
-                    ui.spacing_mut().slider_width = ui.available_width() - 195.;
-                    ui.add(
-                        Slider::new(&mut self.t, 0.0..=dur)
-                            .show_value(false)
-                            .smart_aim(false),
-                    );
-                    ui.label(format!("{} / {}", time(self.t), time(dur)));
-                });
-                for i in 0..2 {
-                    ui.horizontal(|ui| {
-                        ui.add_sized([36., 24.], Label::new(["A", "B"][i]));
-                        ui.spacing_mut().slider_width = ui.available_width() - 195.;
-                        ui.add(Slider::new(&mut self.fx.delay[i], -120..=120).suffix(" FR"));
-                    });
-                }
-            });
-            ui.horizontal(|ui| {
-                ComboBox::from_id_salt("effect")
-                    .selected_text(MODES[self.fx.mode])
-                    .show_ui(ui, |u| {
-                        for (i, m) in MODES.iter().enumerate() {
-                            u.selectable_value(&mut self.fx.mode, i, *m);
-                        }
-                    });
-                if ui.button(" + ").clicked() {
-                    self.params = !self.params;
-                    self.save = false;
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |u| {
-                    if u.add_enabled(
-                        dur > 0. && self.task.is_none(),
-                        Button::new(RichText::new(" EXPORT ↗ ").color(Color32::BLACK))
-                            .fill(Color32::WHITE),
-                    )
-                    .clicked()
-                    {
-                        self.save = true;
-                        self.params = false;
-                    }
-                });
-            });
-        });
+        CentralPanel::default()
+            .frame(Frame::NONE.fill(Color32::from_gray(8)))
+            .show(ctx, |ui| self.layout(ui));
         self.panels(ctx);
         if !self.busy
             && let Some(l) = &self.line

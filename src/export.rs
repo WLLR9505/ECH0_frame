@@ -163,6 +163,23 @@ fn roundtrip() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
     s.cancel.store(false, Relaxed);
     encode(line.clone(), f, out.clone(), &s).unwrap();
+    let solo = Timeline::change(Some(&line), Some(0), None).unwrap();
+    assert_eq!(solo.size, [144, 192]);
+    let raw = pair.render(&solo, 0.5, &f).unwrap();
+    assert_eq!(raw, pair.render(&solo, 0.5, &Fx::default()).unwrap());
+    let solo_path = dir.path().join("solo.mp4");
+    encode(
+        solo,
+        f,
+        Output {
+            path: solo_path.clone(),
+            ..out.clone()
+        },
+        &s,
+    )
+    .unwrap();
+    let b = probe(solo_path).unwrap();
+    assert_eq!((b.w, b.h), (144, 192));
     assert!(encode(line, f, out.clone(), &s).is_err());
     let c = probe(out.path).unwrap();
     assert_eq!((c.w, c.h, c.duration), (320, 180, 2.));
