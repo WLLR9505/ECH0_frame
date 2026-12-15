@@ -176,3 +176,63 @@ fn roundtrip() {
             .all(|v| *v == 128)
     );
 }
+#[test]
+#[ignore = "requires bundled FFmpeg"]
+fn audio_and_formats() {
+    let dir = tempfile::tempdir().unwrap();
+    let mov = dir.path().join("a.mov");
+    let web = dir.path().join("b.webm");
+    for (path, codec) in [(&mov, "libx264"), (&web, "libvpx-vp9")] {
+        assert!(
+            tool("ffmpeg.exe")
+                .args([
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=size=128x96:rate=25:duration=1",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=duration=1",
+                    "-c:v",
+                    codec
+                ])
+                .arg(path)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    let line = Timeline {
+        clips: [probe(mov).unwrap(), probe(web).unwrap()],
+        size: [127, 95],
+    };
+    let output = Output {
+        path: dir.path().join("out.mp4"),
+        fps: 24.,
+        audio: true,
+        crf: 20,
+    };
+    encode(
+        line,
+        Fx {
+            delay: [3, -2],
+            ..Default::default()
+        },
+        output.clone(),
+        &Status::default(),
+    )
+    .unwrap();
+    let c = probe(output.path.clone()).unwrap();
+    assert_eq!((c.w, c.h, c.fps), (128, 96, 24.));
+    let check = tool("ffmpeg.exe")
+        .args(["-v", "error", "-xerror", "-i"])
+        .arg(output.path)
+        .args(["-map", "0:v", "-map", "0:a", "-f", "null", "-"])
+        .status()
+        .unwrap();
+    assert!(check.success());
+    assert!(probe(dir.path().join("invalid.mp4")).is_err());
+}
