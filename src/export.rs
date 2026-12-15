@@ -188,6 +188,7 @@ fn roundtrip() {
         size: [320, 180],
     };
     let classic = Fx {
+        mode: 0,
         delay: [0, 0],
         ..Default::default()
     };

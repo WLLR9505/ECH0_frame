@@ -3,6 +3,7 @@ mod export;
 mod fx;
 mod layout;
 mod media;
+mod theme;
 mod timing;
 use eframe::egui::*;
 use export::*;
@@ -18,6 +19,7 @@ use timing::*;
 type Job = (Timeline, f64, Fx);
 type Task = (Arc<Status>, thread::JoinHandle<Res<()>>);
 struct App {
+    theme: theme::Mode,
     line: Option<Timeline>,
     fx: Fx,
     t: f64,
@@ -60,36 +62,7 @@ fn main() -> eframe::Result {
         },
         Box::new(|cc| {
             let ctx = cc.egui_ctx.clone();
-            ctx.style_mut(|s| {
-                s.override_font_id = Some(FontId::monospace(14.));
-                s.spacing.interact_size.y = 24.;
-                s.spacing.slider_width = 165.;
-                let v = &mut s.visuals;
-                v.panel_fill = Color32::from_gray(8);
-                v.window_fill = Color32::from_gray(20);
-                v.window_corner_radius = CornerRadius::ZERO;
-                v.selection.bg_fill = Color32::WHITE;
-                v.selection.stroke = Stroke::new(1_f32, Color32::BLACK);
-                v.handle_shape = style::HandleShape::Rect { aspect_ratio: 0.45 };
-                let w = &mut v.widgets;
-                for (i, k) in [
-                    &mut w.noninteractive,
-                    &mut w.inactive,
-                    &mut w.hovered,
-                    &mut w.active,
-                    &mut w.open,
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let c = Color32::from_gray([20, 20, 62, 95, 60][i]);
-                    k.bg_fill = c;
-                    k.weak_bg_fill = c;
-                    k.bg_stroke = Stroke::new(1_f32, Color32::from_gray(51));
-                    k.fg_stroke.color = Color32::WHITE;
-                    k.corner_radius = CornerRadius::ZERO;
-                }
-            });
+            theme::setup(&ctx);
             let (tx, jobs) = channel::<Option<Job>>();
             let (send, rx) = channel();
             let worker = thread::spawn(move || {
@@ -109,6 +82,7 @@ fn main() -> eframe::Result {
                 }
             });
             let mut app = App {
+                theme: Default::default(),
                 line: None,
                 fx: Fx::default(),
                 t: 0.,
@@ -280,7 +254,18 @@ if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::def
 }
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.theme.apply(ctx);
         if !ctx.wants_keyboard_input() {
+            if !self.params && !self.save && !ctx.memory(|m| m.any_popup_open()) {
+                let dy = ctx.input(|i| {
+                    if i.modifiers.is_none() {
+                        i.raw_scroll_delta.y
+                    } else {
+                        0.
+                    }
+                });
+                self.fx.mode = theme::cycle(self.fx.mode, dy);
+            }
             ctx.input_mut(|i| {
                 if i.consume_key(Modifiers::NONE, Key::Tab) {
                     self.clean = !self.clean;
@@ -361,7 +346,7 @@ impl eframe::App for App {
             }
         }
         CentralPanel::default()
-            .frame(Frame::NONE.fill(Color32::from_gray(8)))
+            .frame(Frame::NONE.fill(ctx.style().visuals.panel_fill))
             .show(ctx, |ui| self.layout(ui));
         self.panels(ctx);
         if !self.busy
