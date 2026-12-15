@@ -1,9 +1,10 @@
 [package]
 name = "ech0_frame"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
+windows-sys={version="0.61",features=["Win32_UI_WindowsAndMessaging","Win32_Foundation"]}
 eframe = {version="0.31", default-features=false, features=["glow","default_fonts"]}
 rfd="0.15"
 serde_json="1"
