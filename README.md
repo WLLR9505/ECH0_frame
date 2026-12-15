@@ -1,6 +1,12 @@
-# ECH0_FRAME 0.2.0
+# ECH0_FRAME 0.3.0
 
 Aplicativo portátil para comparar dois instantes de um vídeo ou duas fontes locais no Windows 10/11 x64. Funciona offline. Extraia o ZIP por inteiro e abra **ech0_frame.exe**. Mantenha ffmpeg.exe e ffprobe.exe na mesma pasta.
+
+## Aparência e filtros
+
+O botão à esquerda de minimizar alterna entre A (automático), sol (dia) e lua (noite). A cada abertura o app começa em A e usa a hora local do Windows. O tema claro vale das 07h até antes das 18h. Os temas afetam apenas a interface.
+
+O filtro inicial é PH0SPH0R. Role para cima para voltar um efeito ou para baixo para avançar, em ciclo. Feche os painéis e menus antes de usar a roda. O desenho de fundo acompanha a seleção enquanto não há vídeo. Os numerais usam Georgia Italic do Windows quando disponível, com alternativa sem serifa.
 
 ## Uso
 
@@ -9,7 +15,7 @@ Aplicativo portátil para comparar dois instantes de um vídeo ou duas fontes lo
    - Com uma única fonte, a reprodução e a exportação usam o vídeo sem efeitos nem delays, com áudio opcional dessa fonte. Os ajustes voltam a valer quando A e B estiverem preenchidas.
    - Arraste a barra de título personalizada para mover a janela. Clique duas vezes para maximizar ou restaurar. Use as bordas para redimensionar e os botões no canto superior direito para minimizar, maximizar ou fechar.
 2. Use Espaço para reproduzir ou pausar. Arraste a barra de tempo para buscar. Ajuste os delays em frames de A, inclusive pelo valor numérico. Um valor positivo mostra um instante anterior. Antes do início e após o fim, a imagem fica no primeiro ou último quadro.
-3. Selecione EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PHOSPHOR ou ANAGLYPH. Abra **+** para ajustar as camadas. Inverter atua antes do efeito, portanto inverter B em EXTRACTION cancela sua inversão automática. RESET mantém delays e modo. Tab alterna a visualização limpa e Esc fecha painéis.
+3. Selecione EXTRACTION, DIFFERENCE, CHROMATIC, THERMAL, PH0SPH0R ou ANAGLYPH. Abra **+** para ajustar as camadas. Inverter atua antes do efeito, portanto inverter B em EXTRACTION cancela sua inversão automática. RESET mantém delays e modo. Tab alterna a visualização limpa e Esc fecha painéis.
 4. Em EXPORT selecione um caminho novo, tamanho, FPS e CRF (menor dá mais qualidade). Áudio de A é opcional e só aparece na saída. A exportação usa os ajustes do momento em que começou. Clique no progresso para cancelar. Nunca substitui arquivos existentes.
 
 ## Compilação e distribuição
@@ -22,7 +28,7 @@ pwsh -File ./package.ps1
 ./dist/ech0_frame.exe
 ```
 
-O script monta dist/ e ECH0_FRAME-0.2.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. Apenas a preparação da build requer downloads.
+O script monta dist/ e ECH0_FRAME-0.3.0-win64.zip na raiz. O binário isolado fica em target/release/ech0_frame.exe. O script baixa [FFmpeg Essentials](https://www.gyan.dev/ffmpeg/builds/) para target/ff.zip se necessário e verifica o SHA-256 da versão 9.1. Se o fornecedor mudar a versão, use o arquivo original em cache ou revise a nova distribuição e seu hash. Apenas a preparação da build requer downloads.
 
 FFmpeg e FFprobe são processos externos da distribuição Gyan GPLv3. LICENSE-FFmpeg e README.txt acompanham a build com configuração e referência ao código-fonte. THIRD-PARTY.txt lista licenças Rust e avisos disponíveis, incluindo fontes. Pacote de teste local. Antes de redistribuição pública, conferir os avisos e disponibilizar o código-fonte correspondente completo dos binários GPL e componentes incluídos.
 
