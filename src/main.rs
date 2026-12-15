@@ -65,60 +65,7 @@ fn main() -> eframe::Result {
             ..Default::default()
         },
         Box::new(move |cc| {
-            let ctx = cc.egui_ctx.clone();
-            theme::setup(&ctx);
-            let (tx, jobs) = channel::<Option<Job>>();
-            let (send, rx) = channel();
-            let worker = thread::spawn(move || {
-                let mut pair = Pair::default();
-                for job in jobs {
-                    let Some((line, t, fx)) = job else {
-                        pair = Pair::default();
-                        continue;
-                    };
-                    let r = pair
-                        .render(&line, t, &fx)
-                        .map(|b| ColorImage::from_rgb(line.size, &b));
-                    if send.send(r).is_err() {
-                        break;
-                    }
-                    ctx.request_repaint();
-                }
-            });
-            let mut app = App {
-                logo: cc.egui_ctx.load_texture(
-                    "icon",
-                    ColorImage::from_rgba_unmultiplied(
-                        [icon.width as usize, icon.height as usize],
-                        &icon.rgba,
-                    ),
-                    TextureOptions::LINEAR,
-                ),
-                theme: Default::default(),
-                line: None,
-                fx: Fx::default(),
-                t: 0.,
-                clock: None,
-                texture: None,
-                tx: Some(tx),
-                rx,
-                worker: Some(worker),
-                busy: false,
-                last: None,
-                clean: false,
-                params: false,
-                layer: 0,
-                save: false,
-                out: Output {
-                    path: Default::default(),
-                    fps: 30.,
-                    audio: false,
-                    crf: 18,
-                },
-                scale: 1,
-                task: None,
-                msg: String::new(),
-            };
+            let mut app = App::new(&cc.egui_ctx, &icon);
             let autoplay = std::env::args_os().any(|p| p == "--play");
             for p in std::env::args_os()
                 .skip(1)
@@ -143,6 +90,62 @@ fn time(t: f64) -> String {
     )
 }
 impl App {
+    fn new(context: &Context, icon: &IconData) -> Self {
+        let ctx = context.clone();
+        theme::setup(&ctx);
+        let (tx, jobs) = channel::<Option<Job>>();
+        let (send, rx) = channel();
+        let worker = thread::spawn(move || {
+            let mut pair = Pair::default();
+            for job in jobs {
+                let Some((line, t, fx)) = job else {
+                    pair = Pair::default();
+                    continue;
+                };
+                let r = pair
+                    .render(&line, t, &fx)
+                    .map(|b| ColorImage::from_rgb(line.size, &b));
+                if send.send(r).is_err() {
+                    break;
+                }
+                ctx.request_repaint();
+            }
+        });
+        Self {
+            logo: context.load_texture(
+                "icon",
+                ColorImage::from_rgba_unmultiplied(
+                    [icon.width as usize, icon.height as usize],
+                    &icon.rgba,
+                ),
+                TextureOptions::LINEAR,
+            ),
+            theme: Default::default(),
+            line: None,
+            fx: Fx::default(),
+            t: 0.,
+            clock: None,
+            texture: None,
+            tx: Some(tx),
+            rx,
+            worker: Some(worker),
+            busy: false,
+            last: None,
+            clean: false,
+            params: false,
+            layer: 0,
+            save: false,
+            out: Output {
+                path: Default::default(),
+                fps: 30.,
+                audio: false,
+                crf: 18,
+            },
+            scale: 1,
+            task: None,
+            msg: String::new(),
+        }
+    }
     fn load(&mut self, path: PathBuf, slot: Option<usize>) {
         let c = match probe(path) {
             Ok(c) => c,
@@ -158,6 +161,9 @@ impl App {
         self.params = false;
         self.save = false;
         if let Some(l) = &self.line {
+            if !l.paired() {
+                self.layer = usize::from(l.clips[0].is_none());
+            }
             let a = l.primary();
             self.out.fps = a.fps;
             self.out.path = a.path.with_extension("echo.mp4");
@@ -181,20 +187,47 @@ impl App {
         }
     }
     fn panels(&mut self, ctx: &Context) {
-        Window::new("PARAMETERS").open(&mut self.params).resizable(false).show(ctx,|ui|{
-ui.horizontal(|ui|{ui.label("LAYER");ui.selectable_value(&mut self.layer,0," A ");ui.selectable_value(&mut self.layer,1," B ");});
-if !self.line.as_ref().is_some_and(Timeline::paired){ui.label("Os ajustes são aplicados com A e B.");}let f=&mut self.fx;
-if f.mode==0{ui.add(Slider::new(&mut f.opacity,0.0..=1.).text("OPACITY B"));}
-ui.add(Slider::new(&mut f.gain,0.0..=4.).text("INTENSITY"));
-let l=&mut f.layers[self.layer];
-ui.add(Slider::new(&mut l.x,-500..=500).text("OFFSET X"));
-ui.add(Slider::new(&mut l.y,-500..=500).text("OFFSET Y"));
-ui.add(Slider::new(&mut l.hue,-180.0..=180.).text("HUE"));
-let help="Inverte antes do efeito. Em EXTRACTION, inverter B cancela a inversão automática.";
-ui.checkbox(&mut l.invert,"INVERT INPUT").on_hover_text(help);
-ui.checkbox(&mut l.gray,"GRAYSCALE");
-if ui.button(" RESET ").clicked(){*f=Fx{mode:f.mode,delay:f.delay,..Default::default()};}
-});
+        Window::new("PARAMETERS")
+            .open(&mut self.params)
+            .resizable(false)
+            .show(ctx, |ui| {
+                let paired = self.line.as_ref().is_none_or(Timeline::paired);
+                ui.horizontal(|ui| {
+                    ui.label("LAYER");
+                    for (i, name) in [" A ", " B "].into_iter().enumerate() {
+                        ui.add_enabled_ui(paired || i == self.layer, |ui| {
+                            ui.selectable_value(&mut self.layer, i, name);
+                        });
+                    }
+                });
+                let f = &mut self.fx;
+                if !paired {
+                    ui.checkbox(&mut f.layers[self.layer].invert, "INVERT INPUT");
+                    if ui.button(" RESET ").clicked() {
+                        f.layers[self.layer].invert = false;
+                    }
+                    return;
+                }
+                if f.mode == 0 {
+                    ui.add(Slider::new(&mut f.opacity, 0.0..=1.).text("OPACITY B"));
+                }
+                ui.add(Slider::new(&mut f.gain, 0.0..=4.).text("INTENSITY"));
+                let l = &mut f.layers[self.layer];
+                ui.add(Slider::new(&mut l.x, -500..=500).text("OFFSET X"));
+                ui.add(Slider::new(&mut l.y, -500..=500).text("OFFSET Y"));
+                ui.add(Slider::new(&mut l.hue, -180.0..=180.).text("HUE"));
+                let help = "Inverte a camada antes da composição.";
+                ui.checkbox(&mut l.invert, "INVERT INPUT")
+                    .on_hover_text(help);
+                ui.checkbox(&mut l.gray, "GRAYSCALE");
+                if ui.button(" RESET ").clicked() {
+                    *f = Fx {
+                        mode: f.mode,
+                        delay: f.delay,
+                        ..Default::default()
+                    };
+                }
+            });
         let mut start = false;
         Window::new("EXPORT  /  H.264")
             .open(&mut self.save)
@@ -296,12 +329,8 @@ impl eframe::App for App {
             });
         }
         if let Some(prev) = self.clock.replace(Instant::now()) {
-            self.t += prev.elapsed().as_secs_f64();
-            if let Some(l) = &self.line
-                && self.t >= l.primary().duration
-            {
-                self.t = l.primary().duration;
-                self.clock = None;
+            if let Some(l) = &self.line {
+                self.t = loop_position(self.t, prev.elapsed().as_secs_f64(), l.primary().duration);
             }
             ctx.request_repaint_after(Duration::from_millis(10));
         } else {
@@ -372,4 +401,62 @@ impl eframe::App for App {
             }
         }
     }
+}
+
+#[test]
+fn mouse_controls() {
+    let ctx = Context::default();
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap();
+    let mut app = App::new(&ctx, &icon);
+    app.change(
+        None,
+        Some(Clip {
+            path: "sample.mp4".into(),
+            w: 640,
+            h: 360,
+            fps: 30.,
+            duration: 2.,
+        }),
+    );
+    let frame = |app: &mut App, events| {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1120., 700.))),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            CentralPanel::default()
+                .frame(Frame::NONE)
+                .show(ctx, |ui| app.layout(ui));
+        });
+    };
+    frame(&mut app, vec![]);
+    let click = |app: &mut App, pos, button| {
+        for pressed in [true, false] {
+            frame(
+                app,
+                vec![
+                    Event::PointerMoved(pos),
+                    Event::PointerButton {
+                        pos,
+                        button,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+    };
+    let preview = pos2(560., 250.);
+    click(&mut app, preview, PointerButton::Primary);
+    assert!(app.clock.is_some());
+    click(&mut app, pos2(560., 662.), PointerButton::Primary);
+    assert!(app.clock.is_none());
+    click(&mut app, preview, PointerButton::Middle);
+    assert!(app.params);
+    app.layer = 1;
+    click(&mut app, preview, PointerButton::Secondary);
+    assert!(app.fx.layers[1].invert && !app.fx.layers[0].invert);
+    click(&mut app, preview, PointerButton::Secondary);
+    assert!(!app.fx.layers[1].invert);
 }
