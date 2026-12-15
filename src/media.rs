@@ -11,7 +11,10 @@ pub fn tool(name: &str) -> Command {
         .parent()
         .unwrap()
         .to_owned();
-    if cfg!(test) || !dir.join(name).exists() {
+    if cfg!(test)
+        || (dir.starts_with(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target"))
+            && !dir.join(name).exists())
+    {
         dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("dist");
     }
     let mut c = Command::new(dir.join(name));
@@ -113,7 +116,7 @@ impl Reader {
                     "-protocol_whitelist",
                     "file",
                     "-threads",
-                    "3",
+                    "1",
                     "-noaccurate_seek",
                     "-ss",
                     &(start as f64 / fps).to_string(),
@@ -124,7 +127,7 @@ impl Reader {
                     "-map",
                     "0:V:0",
                     "-filter_threads",
-                    "2",
+                    "1",
                     "-vf",
                     &filter,
                     "-f",

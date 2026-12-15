@@ -127,8 +127,16 @@ fn main() -> eframe::Result {
                 task: None,
                 msg: String::new(),
             };
-            for p in std::env::args_os().skip(1).take(2) {
+            let autoplay = std::env::args_os().any(|p| p == "--play");
+            for p in std::env::args_os()
+                .skip(1)
+                .filter(|p| p != "--play")
+                .take(2)
+            {
                 app.load(p.into(), None);
+            }
+            if autoplay {
+                app.toggle();
             }
             Ok(Box::new(app))
         }),
@@ -292,6 +300,21 @@ impl eframe::App for App {
             if self.last.is_some() {
                 match r {
                     Ok(img) => {
+                        if std::env::var_os("ECH0_STATS").is_some() && self.clock.is_some() {
+                            let id = Id::new("stats");
+                            let (start, n) = ctx.data_mut(|d| {
+                                let v =
+                                    d.get_temp_mut_or_insert_with(id, || (Instant::now(), 0_u64));
+                                v.1 += 1;
+                                *v
+                            });
+                            if n % 10 == 0 {
+                                ctx.send_viewport_cmd(ViewportCommand::Title(format!(
+                                    "ECH0_FRAME | {:.1} FPS",
+                                    (n - 1) as f64 / start.elapsed().as_secs_f64()
+                                )));
+                            }
+                        }
                         if let Some(tex) = &mut self.texture {
                             tex.set(img, TextureOptions::LINEAR)
                         } else {
